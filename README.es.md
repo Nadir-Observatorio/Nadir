@@ -6,10 +6,10 @@ Observatorio abierto de peligro y vulnerabilidad socioambiental de Chile. Nadir 
 territoriales de muchos proveedores en una grilla de celdas H3, con la fuente, la licencia y el
 método de cada cifra a la vista.
 
-**Estado:** solo el motor. Este repositorio contiene el sustrato común (celdas H3), el registro de
+**Estado:** motor y primer estudio, sobre fuego y cobertura del suelo en Chile central y
+centro-sur, con sus resultados por celda en [`resultados/`](resultados/). Este repositorio contiene el sustrato común (celdas H3), el registro de
 variables, las reglas de licencias, los registros de procedencia, el motor de capas y los lectores
 de las exportaciones de Earth Engine de MapBiomas Chile, probados con datos sintéticos.
-Todavía no publica ninguna cifra.
 
 ## Contenido
 
@@ -24,6 +24,7 @@ src/nadir/estudio/        el estudio de fuego y cobertura: tablas, categorias, e
                           analisis, validacion
 gee/                      scripts de exportación de Google Earth Engine
 tests/                    un módulo de pruebas por módulo, solo con datos sintéticos
+resultados/               efecto del fuego sobre el bosque por celda H3 y por región, con su ficha
 docs/design.md            principios, sustrato, licencias, motor de capas y reglas estadísticas
 docs/estudio.md           método del estudio de fuego y cobertura, reproducción y enmiendas (en inglés)
 ```
@@ -73,7 +74,7 @@ El código y sus mensajes están en inglés; los nombres de los módulos, en esp
 
 ## Licencia
 
-Código: [MIT](LICENSE). Cada capa de datos lleva su propia licencia, registrada en
+Código: [MIT](LICENSE). Resultados del estudio: CC BY 4.0 (ver `resultados/README.md`). Cada capa de datos lleva su propia licencia, registrada en
 `registro/variables.toml` y en el `procedencia.json` de cada capa (ver `docs/design.md`,
 sección 4).
 

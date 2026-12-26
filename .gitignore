@@ -7,7 +7,8 @@ __pycache__/
 .ruff_cache/
 .coverage
 datos_crudos/
-# Data never enter the repository: originals live in the bank, derivatives in their own folder.
+# Original data and heavy derivatives never enter the repository: originals live in the bank,
+# derivatives in their own folder. Only aggregated study results are published, in resultados/.
 *.tif
 *.zip
 *.npy

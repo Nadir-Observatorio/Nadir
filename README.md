@@ -6,9 +6,10 @@ Open observatory of socio-environmental hazard and vulnerability in Chile. Nadir
 variables from many providers on one grid of H3 cells, with the source, licence and method of every
 figure in view.
 
-**Status:** engine only. This repository holds the common substrate (H3 cells), the variable
+**Status:** engine and first study, on fire and land cover in central and south-central Chile, with
+its results by cell in [`resultados/`](resultados/). This repository holds the common substrate (H3 cells), the variable
 registry, the licence rules, provenance records, the layer engine and the readers of the Earth
-Engine exports of MapBiomas Chile, all tested on synthetic data. It publishes no figure yet.
+Engine exports of MapBiomas Chile, all tested on synthetic data.
 
 ## Contents
 
@@ -23,6 +24,7 @@ src/nadir/estudio/        the fire and land cover study: tablas, categorias, est
                           analisis, validacion
 gee/                      Google Earth Engine export scripts
 tests/                    one test module per source module, synthetic data only
+resultados/               effect of fire on forest by H3 cell and by region, with its data sheet (Spanish)
 docs/design.md            principles, substrate, licences, layer engine and statistical rules
 docs/estudio.md           method of the fire and land cover study, reproduction and amendments
 ```
@@ -69,7 +71,7 @@ and `validar` (agreement and accuracy against the 2024 Viña del Mar fire, which
 
 ## Licence
 
-Code: [MIT](LICENSE). Each data layer carries its own licence, recorded in
+Code: [MIT](LICENSE). Study results: CC BY 4.0 (see `resultados/README.md`). Each data layer carries its own licence, recorded in
 `registro/variables.toml` and in the `procedencia.json` of each layer (see `docs/design.md`,
 section 4).
 
