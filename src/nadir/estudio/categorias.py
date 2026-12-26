@@ -62,8 +62,10 @@ CATEGORIA_A_NIVEL1 = np.array([0, 1, 1, 1, 2, 3, 3, 4, 5], dtype=np.int8)
 Tabla = Any  # a pandas DataFrame; pandas ships no type information
 
 
-def cargar(ruta: Path, anio_max: int | None = None) -> Tabla:
+def cargar(ruta: Path, anio_max: int | None = None, anio_min: int | None = None) -> Tabla:
     """Read a table in batches and add it up by category, keeping every key the study uses.
+
+    Only fire years from `anio_min` to `anio_max` are kept, when given.
 
     Tables built from land cover collection 1 (metadata `coleccion` = 1) use `CATEGORIA_C1`.
     """
@@ -78,6 +80,8 @@ def cargar(ruta: Path, anio_max: int | None = None) -> Tabla:
         d = lote.to_pandas()
         if anio_max is not None:
             d = d[d.anio <= anio_max]
+        if anio_min is not None:
+            d = d[d.anio >= anio_min]
         for c in ccols:
             d[c] = categoria[d[c].to_numpy()]
         partes.append(d.groupby(llaves, sort=False)[["area_m2", "n_px"]].sum().reset_index())

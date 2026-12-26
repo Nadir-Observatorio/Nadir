@@ -31,6 +31,18 @@ python -m nadir gabam construir --bruto <bank> --salida <folder>
 python -m nadir estudio contexto --bruto <bank> --salida <folder>   (needs .[contexto])
 python -m nadir estudio tablas ... --gabam <folder> --tablas g3 --salida <folder>
 python -m nadir estudio h3prima --tablas <folder> --salida <results.json> [--replicas 2000]
+python -m nadir estudio tablas ... --interfaz <folder with 2016-2020> --tablas p5 --salida <folder>
+python -m nadir estudio placebo --tablas <folder with k3> --placebo <folder with p5>
+    --salida <results.json> [--replicas 2000]
+python -m nadir estudio fotointerpretacion muestra --bruto <bank> --celdas <folder>
+    --pendiente <folder> --interfaz <folder> --tablas <folder with k3>
+    --limites <regions.geojson> --salida <folder> --clave <folder kept apart>
+python -m nadir estudio fotointerpretacion reducir --bruto <bank> --clave <clave.csv>
+    --pares 100 --salida <folder> --clave-salida <folder kept apart>
+python -m nadir estudio fotointerpretacion puntuar --clave <clave.csv>
+    --respuestas <returned .xlsx> --salida <results.json> [--replicas 2000]
+python -m nadir estudio emsr647 --bruto <bank> --emsr647 <folder of the zips>
+    --salida <results.json>
 python -m nadir estudio exposicion --tablas <folder> --bruto <bank> --celdas <folder>
     --interfaz <folder with 2023> --limites <regions.geojson> --salida <folder>
 python -m nadir estudio analizar --tablas <folder> --salida <results.json> [--replicas 2000]
@@ -70,13 +82,16 @@ from nadir.estudio import (
     contexto,
     exploratorio,
     exposicion,
+    fotointerpretacion,
     mapas,
     regiones,
     tablas,
     trayectorias,
     validacion,
+    validacion_emsr647,
 )
 from nadir.estudio import interfaz as estudio_interfaz
+from nadir.estudio import placebo as estudio_placebo
 
 _BITS = {"hasta_2018": lfs.BIT_HASTA_2018, "ignicion_2008_2012": lfs.BIT_IGNICION_2008_2012}
 
@@ -318,6 +333,76 @@ def _estudio_h3prima(args: argparse.Namespace) -> None:
     p = r.get("p_unilateral", "no interval")
     print(f"H3': effect {r['efecto_pp']} pp, raw one-sided p {p}")
     print(f"{salida}: written with {args.replicas} replicates")
+
+
+def _estudio_placebo(args: argparse.Namespace) -> None:
+    salida = Path(args.salida)
+    if salida.exists():
+        raise NadirError(f"refusing to overwrite {salida}")
+    resultados = estudio_placebo.analizar(Path(args.tablas), Path(args.placebo), args.replicas)
+    analisis.escribir(resultados, salida)
+    for nombre in ("placebo", "H1_2017_2021"):
+        r = resultados[nombre]
+        lo, hi = (float(x) for x in r["ic95_pp"])
+        print(f"{nombre}: effect {r['efecto_pp']} pp, 95 % interval {lo} to {hi}")
+    print(f"reading: {resultados['placebo']['lectura']}")
+    print(f"{salida}: written with {args.replicas} replicates")
+
+
+def _foto_muestra(args: argparse.Namespace) -> None:
+    insumos = tablas.Insumos(Path(args.celdas), Path(args.pendiente), Path(args.interfaz))
+    reparto = fotointerpretacion.preparar(
+        Path(args.bruto),
+        insumos,
+        Path(args.tablas),
+        Path(args.limites),
+        Path(args.salida),
+        Path(args.clave),
+        args.pares,
+        args.campo,
+    )
+    print(f"pairs by fire year: {reparto['pares_por_anio']}")
+    print(f"pairs by region of the burned point: {reparto['pares_por_region_del_quemado']}")
+    print(f"key sha256: {reparto['sha256_clave']}")
+    print(f"{args.salida}: blind files written; key kept in {args.clave}")
+
+
+def _foto_reducir(args: argparse.Namespace) -> None:
+    r = fotointerpretacion.preparar_reducida(
+        Path(args.bruto), Path(args.clave), args.pares, Path(args.salida), Path(args.clave_salida)
+    )
+    print(f"{r['puntos']} points ({r['pares']} pairs); key sha256: {r['sha256_clave_t3']}")
+
+
+def _foto_puntuar(args: argparse.Namespace) -> None:
+    salida = Path(args.salida)
+    if salida.exists():
+        raise NadirError(f"refusing to overwrite {salida}")
+    clave = fotointerpretacion.leer_clave(Path(args.clave))
+    respuestas = fotointerpretacion.leer_respuestas(Path(args.respuestas))
+    resultados = fotointerpretacion.puntuar(clave, respuestas, args.replicas)
+    fotointerpretacion.escribir_json(resultados, salida)
+    if "detenido" in resultados:
+        print(f"stopped: {resultados['detenido']}")
+    else:
+        lo, hi = resultados["d_e"]["ic95_pp"]
+        print(f"differential error {resultados['d_e']['pp']} pp, 95 % interval {lo} to {hi}")
+        print(f"reading: {resultados['lectura']}")
+    print(f"{salida}: written")
+
+
+def _estudio_emsr647(args: argparse.Namespace) -> None:
+    salida = Path(args.salida)
+    if salida.exists():
+        raise NadirError(f"refusing to overwrite {salida}")
+    resultados = validacion_emsr647.validar(Path(args.bruto), Path(args.emsr647))
+    analisis.escribir(resultados, salida)
+    p = resultados["principal"]
+    print(
+        f"overall accuracy {p['exactitud_global_pct']} %, commission {p['comision_pct']} %, "
+        f"omission {p['omision_pct']} %"
+    )
+    print(f"{salida}: written")
 
 
 def _estudio_contexto(args: argparse.Namespace) -> None:
@@ -718,6 +803,7 @@ def main(argv: list[str] | None = None) -> int:
             *tablas.EXPLORATORIAS,
             *tablas.EXPLORATORIAS_LFS,
             *tablas.CONFIRMATORIAS_GABAM,
+            *tablas.PLACEBO,
             tablas.BALANCE,
         ],
         default=[*tablas.TABLAS, tablas.BALANCE],
@@ -768,6 +854,44 @@ def main(argv: list[str] | None = None) -> int:
     est_h3p.add_argument("--salida", required=True, help="results file; never overwritten")
     est_h3p.add_argument("--replicas", type=int, default=2000, help="bootstrap replicates")
     est_h3p.set_defaults(funcion=_estudio_h3prima)
+    est_fot = est_acc.add_parser("fotointerpretacion", help="blind photointerpretation of H1")
+    fot_acc = est_fot.add_subparsers(dest="accion_foto", required=True)
+    fot_mue = fot_acc.add_parser("muestra", help="draw the pairs and write the blind files")
+    fot_mue.add_argument("--bruto", required=True, help="root of the raw-data bank")
+    fot_mue.add_argument("--celdas", required=True, help="folder of the resolution-8 cell map")
+    fot_mue.add_argument("--pendiente", required=True, help="folder of the slope bands")
+    fot_mue.add_argument("--interfaz", required=True, help="folder of the interface layer")
+    fot_mue.add_argument("--tablas", required=True, help="folder of the k3 table")
+    fot_mue.add_argument("--limites", required=True, help="regions GeoJSON (for the allocation)")
+    fot_mue.add_argument("--campo", default="nombre", help="region name field")
+    fot_mue.add_argument("--salida", required=True, help="folder of the blind files")
+    fot_mue.add_argument("--clave", required=True, help="folder of the key, kept apart")
+    fot_mue.add_argument("--pares", type=int, default=fotointerpretacion.N_PARES)
+    fot_mue.set_defaults(funcion=_foto_muestra)
+    fot_red = fot_acc.add_parser("reducir", help="first pairs of the key, only t + 3 (E-12)")
+    fot_red.add_argument("--bruto", required=True, help="root of the raw-data bank")
+    fot_red.add_argument("--clave", required=True, help="clave.csv of amendment E-10")
+    fot_red.add_argument("--pares", type=int, default=100)
+    fot_red.add_argument("--salida", required=True, help="folder of the blind files")
+    fot_red.add_argument("--clave-salida", required=True, help="folder of the new key")
+    fot_red.set_defaults(funcion=_foto_reducir)
+    fot_pun = fot_acc.add_parser("puntuar", help="score the returned sheet against the key")
+    fot_pun.add_argument("--clave", required=True, help="clave.csv")
+    fot_pun.add_argument("--respuestas", required=True, help="returned Excel sheet")
+    fot_pun.add_argument("--salida", required=True, help="results file; never overwritten")
+    fot_pun.add_argument("--replicas", type=int, default=2000, help="bootstrap replicates")
+    fot_pun.set_defaults(funcion=_foto_puntuar)
+    est_647 = est_acc.add_parser("emsr647", help="accuracy of Fire against EMSR647 (2023)")
+    est_647.add_argument("--bruto", required=True, help="root of the raw-data bank")
+    est_647.add_argument("--emsr647", required=True, help="folder with the EMSR647 zips")
+    est_647.add_argument("--salida", required=True, help="results file; never overwritten")
+    est_647.set_defaults(funcion=_estudio_emsr647)
+    est_plc = est_acc.add_parser("placebo", help="placebo before the fire against H1 2017-2021")
+    est_plc.add_argument("--tablas", required=True, help="folder of the k3 table")
+    est_plc.add_argument("--placebo", required=True, help="folder of the p5 table")
+    est_plc.add_argument("--salida", required=True, help="results file; never overwritten")
+    est_plc.add_argument("--replicas", type=int, default=2000, help="bootstrap replicates")
+    est_plc.set_defaults(funcion=_estudio_placebo)
     est_ctx = est_acc.add_parser("contexto", help="national context box (CONAF and WUI)")
     est_ctx.add_argument("--bruto", required=True, help="root of the raw-data bank")
     est_ctx.add_argument("--salida", required=True, help="folder for the table; never overwritten")

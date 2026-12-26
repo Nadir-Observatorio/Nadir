@@ -3,6 +3,7 @@ from dataclasses import asdict
 
 import h3.api.numpy_int as h3n
 import numpy as np
+import pandas as pd
 import pyarrow.parquet as pq
 import pytest
 
@@ -495,3 +496,69 @@ def test_g3_takes_the_groups_from_gabam(entorno, tmp_path):
     for clave, (area, n) in esperado.items():
         assert obtenido[clave][0] == pytest.approx(area, rel=1e-9)
         assert obtenido[clave][1] == n
+
+
+def test_placebo_table_reads_t_minus_5_2_and_1_with_the_groups_of_k3(entorno, tmp_path):
+    raiz, insumos, g, cob, anual, tramos, altitud = entorno
+    huellas = tablas.construir(raiz, insumos, tmp_path / "t", elegidas=("p5",))
+    assert set(huellas) == {"p5"}
+    desfases, anios = tablas.PLACEBO["p5"]
+    esperado, _ = _esperado(g, cob, anual, tramos, altitud, insumos, desfases, anios, True)
+    obtenido = _leer(tmp_path / "t" / "p5.parquet", True, len(desfases))
+    assert obtenido.keys() == esperado.keys()
+    for clave, (area, n) in esperado.items():
+        assert obtenido[clave][0] == pytest.approx(area, rel=1e-9)
+        assert obtenido[clave][1] == n
+    meta = pq.read_table(tmp_path / "t" / "p5.parquet").schema.metadata
+    assert meta[b"tabla"] == b"p5"
+    assert meta[b"desfases"] == b"[-5, -2, -1]"
+
+
+def test_photointerpretation_finds_every_pixel_of_the_k3_rows(entorno, tmp_path):
+    from nadir.estudio import fotointerpretacion as foto
+
+    raiz, insumos, _g, cob, anual, _tramos, _altitud = entorno
+    tablas.construir(raiz, insumos, tmp_path / "t", elegidas=("k3",))
+    dominio = foto.leer_dominio(tmp_path / "t" / "k3.parquet")
+    assert set(dominio.grupo) <= {0, 1}
+    filas = dominio.iloc[:: max(1, len(dominio) // 25)]
+    pixeles = foto.localizar(raiz, insumos, filas)
+    for i, lista in pixeles.items():
+        anio, grupo = int(filas.at[i, "anio"]), int(filas.at[i, "grupo"])
+        assert len(lista) == int(filas.at[i, "n_px"])
+        for p in lista:
+            assert cob[anio - 1 - 2012, p.fila, p.columna] == filas.at[i, "c0"]
+            assert cob[anio + 3 - 2012, p.fila, p.columna] == filas.at[i, "c2"]
+            quemado = anual[anio - 2013, p.fila, p.columna] == 1
+            assert quemado == (grupo == 1)
+
+
+def test_photointerpretation_sample_draws_pairs_and_writes_blind_files(entorno, tmp_path):
+    from nadir.estudio import fotointerpretacion as foto
+    from nadir.estudio import planilla
+
+    raiz, insumos, g, _cob, _anual, _tramos, _altitud = entorno
+    tablas.construir(raiz, insumos, tmp_path / "t", elegidas=("k3",))
+    dominio = foto.leer_dominio(tmp_path / "t" / "k3.parquet")
+    pares = foto.sortear(dominio, n_pares=2, min_control=1)
+    usadas = sorted({*pares.fila_q, *pares.fila_c})
+    pixeles = foto.localizar(raiz, insumos, dominio.loc[usadas])
+    clave = foto.armar_clave(dominio, pares, pixeles, g)
+    assert len(clave) == 4 and clave.id.is_unique
+    assert sorted(clave.grupo.value_counts().tolist()) == [2, 2]
+    for _, par in clave.groupby("par"):
+        q, c = par[par.grupo == 1].iloc[0], par[par.grupo == 0].iloc[0]
+        assert q.anio == c.anio and q.tramo == c.tramo
+    assert not clave[["fila", "columna", "anio"]].duplicated().any()
+    planilla.kml(clave, g, tmp_path / "p.kml")
+    planilla.excel(clave, tmp_path / "p.xlsx")
+    planilla.vista_gee(clave, g, tmp_path / "v.js")
+    texto = (tmp_path / "p.kml").read_text(encoding="utf-8")
+    assert texto.count("<Placemark>") == 4
+    hoja = pd.read_excel(tmp_path / "p.xlsx", sheet_name="puntos")
+    assert list(hoja.columns) == planilla.COLUMNAS
+    assert "grupo" not in hoja.columns and not any(c.startswith("c_t") for c in hoja.columns)
+    assert (hoja.anio_t_mas_3 - hoja.anio_t_menos_1 == 4).all()
+    assert all(i in (tmp_path / "v.js").read_text(encoding="utf-8") for i in clave.id)
+    with pytest.raises(SourceError, match="overwrite"):
+        planilla.kml(clave, g, tmp_path / "p.kml")

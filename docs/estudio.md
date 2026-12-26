@@ -106,6 +106,15 @@ and pull the effect towards zero.
   scars of the same season left out.
 - **Agreement with the 2024 severity map** and **accuracy against EMSR715**
   (`estudio validar`): see the module docstring of `estudio/validacion.py`.
+- **Accuracy against EMSR647** (`estudio emsr647`, amendment E-11): the February 2023 fires, with
+  the sampling and estimators of the EMSR715 check; the two events are reported side by side, never
+  averaged. See `estudio/validacion_emsr647.py`.
+- **Placebo before the fire** (`estudio placebo`, amendment E-9): forest in t - 5 that is no longer
+  forest in t - 2 and t - 1, burned against control, fire years 2017-2021. The reading rule was
+  fixed before computing; the placebo is never subtracted from H1. See `estudio/placebo.py`.
+- **Blind photointerpretation of the differential error** (`estudio fotointerpretacion`, amendments
+  E-10, E-12 and E-13): 100 pairs of a burned and a control pixel, scored against e\*. See
+  `estudio/fotointerpretacion.py`.
 
 ## 7. Reproduction
 
@@ -134,6 +143,9 @@ python -m nadir estudio sensibilidad7 --tablas <tablas> --tablas-c1 <c1> --salid
 python -m nadir estudio chequeo-lfs --bruto <banco> --salida <chequeo>
 pip install -e ".[validacion]"
 python -m nadir estudio validar --bruto <banco> --clases <clases.tif> --comunas <comunas.geojson> --emsr <EMSR715_products.zip> --salida validacion.json
+python -m nadir estudio emsr647 --bruto <banco> --emsr647 <folder of the zips> --salida emsr647.json
+python -m nadir estudio tablas ... --tablas p5 --salida <tablas_p5>
+python -m nadir estudio placebo --tablas <tablas> --placebo <tablas_p5> --salida placebo.json
 ```
 
 One table per process keeps memory below 8 GB. Every table carries a content hash in its
@@ -184,10 +196,16 @@ Where the method left room for a reading, the code takes this one:
 | E-1 | 2026-11-08 | Sensitivity 2 removes scar pixels from every group, not only from the burned | No |
 | E-2 | 2026-11-08 | The balance measures distance to the interface exactly up to 10 km, capped there; the 2 km cut of H3 does not change | No |
 | E-3 | 2026-11-08 | The thematic filter of MapBiomas Fire is documented; H3 is reported as not evaluable by construction; Holm keeps m = 2; H1 is noted as biased towards zero; the omission of this filter when the method was fixed is declared | Yes |
-| E-4 | 2026-11-08 | Implementation brought in line with the fixed method after an independent review of the code: H3 labelled not evaluable in every output and kept out of the adjustment of H1 (p of H1 doubled); balance computed on the same strata as the effect (control of 100 pixels or more); descriptive proportions reported with the burned area they rest on; minimum of 30 blocks checked for every interval; sensitivities 2 and 3 refuse tables with the wrong exclusion; left-out areas reported; the Landscape Fire Scars check removes neighbouring scars of every region and adds the median without overlaps | Yes |
+| E-4 | 2026-11-08 | Implementation brought in line with the fixed method after a second review of the code: H3 labelled not evaluable in every output and kept out of the adjustment of H1 (p of H1 doubled); balance computed on the same strata as the effect (control of 100 pixels or more); descriptive proportions reported with the burned area they rest on; minimum of 30 blocks checked for every interval; sensitivities 2 and 3 refuse tables with the wrong exclusion; left-out areas reported; the Landscape Fire Scars check removes neighbouring scars of every region and adds the median without overlaps | Yes |
 | E-5 | 2026-11-09 | Two exploratory extensions declared before computing: robustness to land cover collection 1 (sensitivity 7) and urbanisation after fire; the second turned out not evaluable by construction | Partly (confirmatory results yes; the new figures no) |
 | E-6 | 2026-11-09 | Urbanisation after fire with the fire defined by Landscape Fire Scars and the outcome from land cover collection 2 (exploratory) | Partly (confirmatory results yes; the new figures no) |
 | E-7 | 2026-11-09 | Sensitivity 7 takes the level-1 class of each collection 1 code from the MapBiomas network legend shared by both collections, since the collection 1 legend document is no longer published; any code outside that table stops the reading | No collection 1 pixel had been read |
+| E-8 | 2026-11-10 | Sensitivity 7 is not feasible: land cover collection 1 is not accessible in Earth Engine or in the public storage | No |
+| E-9 | 2026-11-14 | Placebo before the fire, fire years 2017-2021, with its reading rule; exploratory, outside Holm | No placebo figure (H1 already known) |
+| E-10 | 2026-11-15 | Blind photointerpretation of the differential error, with its reading rule against e\*; exploratory, outside Holm | No point interpreted (H1 already known) |
+| E-11 | 2026-11-15 | Accuracy of Fire against EMSR647, February 2023, as a second event | No Fire pixel read inside the areas of interest |
+| E-12 | 2026-11-15 | E-10 reduced to its first 100 pairs and to t + 3 | No point interpreted |
+| E-13 | 2026-11-15 | An assisted pre-classification with a language model was abandoned after 4 of the 200 points; the interpreter saw those four suggested classes, so D_e is also reported without their pairs | Partly (the four suggested classes) |
 
 ## 10. Interface module
 

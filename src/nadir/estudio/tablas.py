@@ -11,6 +11,8 @@ Tables (the area of a resolution-7 cell is the sum of its resolution-8 children)
 - `k2`, `k3`, `k5`: classes in t - 1, t + k - 1 and t + k, and the interface band of t - 1
   (0 = less than 2 km, 1 = 2 km or more); fire years up to 2022, 2021 and 2019. In `k2` the
   band is 0 when t - 1 = 2021, a year without an interface layer (`k2` is descriptive).
+- `p5` (placebo, exploratory): classes in t - 5, t - 2 and t - 1 and the interface band of t - 1;
+  fire years 2017-2021, the groups of `k3`.
 - `balance`: area, area times altitude and area times distance to the interface (and their
   squares), by cell, year, group, slope band and previous level-1 class, with the validity of
   `k3`.
@@ -71,6 +73,10 @@ EXPLORATORIAS_LFS: dict[str, tuple[tuple[int, ...], range]] = {
 # GABAM 2013-2021 and never burned in Fire 2013-2025; interface band of t - 1.
 CONFIRMATORIAS_GABAM: dict[str, tuple[tuple[int, ...], range]] = {
     "g3": ((-1, 2, 3), range(2013, 2022))
+}
+# Placebo before the fire: groups of k3, classes in t - 5, t - 2 and t - 1, fire years 2017-2021.
+PLACEBO: dict[str, tuple[tuple[int, ...], range]] = {
+    "p5": ((-5, -2, -1), range(2017, 2022))
 }
 INFRAESTRUCTURA = 24
 # Sensitivity 7: k3 rebuilt with land cover collection 1, fire years 2013-2019.
@@ -169,7 +175,9 @@ def construir(
     """
     if coleccion not in COLECCIONES:
         raise SourceError(f"land cover collections are {COLECCIONES}, not {coleccion}")
-    todas = {**TABLAS, **EXPLORATORIAS, **EXPLORATORIAS_LFS, **CONFIRMATORIAS_GABAM}
+    todas = {
+        **TABLAS, **EXPLORATORIAS, **EXPLORATORIAS_LFS, **CONFIRMATORIAS_GABAM, **PLACEBO
+    }
     desconocidas = sorted(set(elegidas) - {*todas, BALANCE})
     if desconocidas:
         raise SourceError(f"unknown tables: {desconocidas}")
